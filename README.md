@@ -9,6 +9,16 @@ Click **Try an example** to check a public wallet without pasting your own.
 
 ![Results](docs/ui-results.png)
 
+### Why this, not just a currency-converted balance?
+
+A normal wallet view multiplies each holding by its current price and converts the total. That is **paper value**. This app models the gap between paper value and what you'd actually get if you tried to sell:
+
+- It uses each token's pool depth to estimate slippage, so you see a **sell now** value next to the paper value.
+- It flags which tokens are easy to sell and which are hard to exit.
+- It separates real liquidity from dust and spam tokens that inflate a wallet's apparent value but can't really be sold.
+
+A wallet full of airdropped tokens can look like $50,000 in a standard view and be worth $40 for real.
+
 ## Setup (Mac)
 
 ```bash
@@ -99,6 +109,7 @@ We started with the brief's method, a 50/50 pool with `R = L / 2` and no fees. T
 - The first method was far too pessimistic for bigger sales. At $5,000 it predicted a 33.6% loss when the real quote was 20.5%, which would have wrongly flagged a "Careful" token as "Hard to exit". Jupiter splits a sale across pools and routes, so the market behaves about twice as deep as a single 50/50 pool.
 - With `R = L` and a 0.4% fee, the three measurable quotes are within 0.1 percentage points.
 - **Limits of this check:** it covers one token, one day and one moment. Jupiter's liquidity figure may also differ from the CoinGecko deepest-pool figure the app uses. Tokens whose liquidity sits mostly in concentrated pools may behave differently. The method is a rough guide, not a quote.
+- **On-chain exit only, not cash in hand.** The "Sell now" figure models on-chain slippage and pool fees only. It doesn't include the cost of cashing out to fiat such as naira: P2P spreads, exchange and withdrawal fees, and the off-ramp's own rate versus the USD price. For many users, for example in Nigeria where tokens often have to go through P2P or another exchange before they become naira, that is a real extra haircut on top of what the app shows. This is a known limit by design: the app estimates on-chain exit value, not real-world off-ramp proceeds.
 
 ## Screenshots
 
