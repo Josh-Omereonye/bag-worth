@@ -79,7 +79,13 @@ The formula is in `sell_estimate.py` and unit-tested in `tests/test_sell_estimat
 
 ### Accuracy check against real swap quotes
 
-Not done yet. This needs a live run with a CoinGecko key, compared against Jupiter quotes for a few tokens. Results will be reported here honestly, including where the estimate is off.
+Compared against Jupiter's quoted output (Market order, 14 Dec 2026, ~14:51 UTC). Pool liquidity and price are the figures Jupiter showed on the same page.
+
+| Token | Liquidity | Sold (on paper) | Our estimate | Jupiter quote | Gap |
+|---|---|---|---|---|---|
+| LEVER | $19.7k | 3,459.84 LEVER (≈ $1.03) | ≈ $1.03 (0.01% lost) | 0.017575533 SOL ≈ $1.01 (−2.15%) | We underestimate the loss by about 2 points |
+
+**What this shows so far:** for a small sale, price impact is tiny, so the loss Jupiter shows is mostly **pool and routing fees**, which our formula leaves out. More quotes at larger sizes are needed to test the price-impact part. Results will be added here as they come in.
 
 ## Screenshots
 
