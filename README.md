@@ -7,7 +7,7 @@ Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps tr
 **▶ Live app: https://bag-worth-ybnmfyiaunibsbhdgvyh8e.streamlit.app/**  
 Click **Try an example** to check a public wallet without pasting your own.
 
-![Landing page](docs/ui-landing.png)
+![Results](docs/ui-results.png)
 
 ## Setup (Mac)
 
@@ -105,8 +105,6 @@ We started with the brief's method, a 50/50 pool with `R = L / 2` and no fees. T
 All taken from the live app with real data on 14 Dec 2026. The example wallet is a well-known public wallet full of airdropped tokens. Its huge paper value collapses to a tiny sell-now value, which is exactly what the app is built to show.
 
 ![Landing page](docs/ui-landing.png)
-
-![Results with totals in naira](docs/ui-results.png)
 
 ![Per-token table with flags and the method explained](docs/ui-table.png)
 
