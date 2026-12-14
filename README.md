@@ -2,19 +2,12 @@
 
 Paste a Solana wallet address and see what your tokens are worth in dollars and in your own currency (naira by default, 40+ to choose from), and how deep their markets are. **Read only:** no wallet connection, no signing, no private keys.
 
-Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps track.
+Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps track. All code was written during the build window (first commit 14 Dec 2026).
+
+**▶ Live app: https://bag-worth-ybnmfyiaunibsbhdgvyh8e.streamlit.app/**  
+Click **Try an example** to check a public wallet without pasting your own.
 
 ![Landing page](docs/ui-landing.png)
-
-## Status
-
-| Step | What | State |
-|---|---|---|
-| 1 | Paste a wallet address (read only) | ✅ Done |
-| 2 | Read holdings from Solana RPC (SOL, Token, Token-2022) | ✅ Done, tested live |
-| 3 | Price and deepest pool liquidity from CoinGecko | ✅ Code done, live test pending an API key |
-| 4 | Local currency rate from CoinGecko (pick from 40+, naira by default) | ✅ Done, tested live |
-| 5 | Sell estimate, percentage lost, flags and both totals | ✅ Done, calibrated against real Jupiter quotes |
 
 ## Setup (Mac)
 
@@ -47,7 +40,7 @@ Run the tests with `pytest`.
 | `COINGECKO_API_KEY` | Your CoinGecko API key. Never commit it: `.env` is in `.gitignore`. |
 | `COINGECKO_BASE_URL` | `https://pro-api.coingecko.com/api/v3` for paid plans (default). |
 
-Without a key, the app still lists holdings and marks prices as "Unknown".
+Without a key, the app still lists holdings and marks prices as "Unknown". For a public deployment, a free-tier RPC URL (for example from Helius) is more reliable than the public mainnet RPC, which rate-limits shared IPs.
 
 ## How Solana is used
 
@@ -66,6 +59,10 @@ Empty token accounts are skipped, and several accounts for the same mint are add
 - `/simple/price?ids=usd-coin&vs_currencies=ngn,eur,gbp,...` for the value of 1 USDC in every currency the app offers, in one call. Switching currency is then instant. This call falls back to CoinGecko's free public API when no key is set. The currency list is in `currencies.py`.
 
 Results are cached (5 minutes for prices, 10 for the rate). A token with no price shows "Unknown" and is never counted as zero.
+
+Because one `tokens/multi` call returns prices *and* top pools for up to 50 tokens, the app gets pool liquidity for every holding at no extra cost. This replaces the brief's original plan of separate pool lookups for only the top 15 holdings.
+
+Attribution is shown right under the results table ("On-chain data provided by GeckoTerminal · Price data by CoinGecko") and in the page footer, following CoinGecko's attribution guide.
 
 ## How the sell estimate works
 
@@ -105,18 +102,24 @@ We started with the brief's method, a 50/50 pool with `R = L / 2` and no fees. T
 
 ## Screenshots
 
-Holdings for a public wallet, read live from Solana. These screenshots were taken without a CoinGecko key, so token prices show as "Unknown". The currency rate is live.
+All taken from the live app with real data on 14 Dec 2026. The example wallet is a well-known public wallet full of airdropped tokens. Its huge paper value collapses to a tiny sell-now value, which is exactly what the app is built to show.
 
-![Results](docs/ui-results.png)
+![Landing page](docs/ui-landing.png)
 
-Switch currency at any time, without re-reading the wallet:
+![Results with totals in naira](docs/ui-results.png)
 
-![Currency switch](docs/ui-currency.png)
+![Per-token table with flags and the method explained](docs/ui-table.png)
 
-Invalid addresses get a clear message:
+![Switching to British pounds](docs/ui-currency.png)
 
-![Invalid address](docs/ui-invalid.png)
+## Security
+
+- **Read only.** The app only takes a public address, never a private key or seed phrase, and never connects or signs.
+- **No secrets in the repo.** The CoinGecko key lives in `.env` locally or in Streamlit Cloud's secret store. `.env` and `.streamlit/secrets.toml` are in `.gitignore`, and the git history was scanned for keys.
+- **Input checked.** Addresses are decoded as base58 and must be exactly 32 bytes before any request is made.
+- **No untrusted HTML.** Token names and symbols come from third parties, so they are only shown inside the data table, never as HTML. Every `unsafe_allow_html` block in the app is fixed text.
+- **Dependencies** checked with `pip-audit`: no known vulnerabilities (14 Dec 2026).
 
 ---
 
-Price and pool data provided by [CoinGecko](https://www.coingecko.com/en/api). Not financial advice.
+On-chain data provided by [GeckoTerminal](https://www.geckoterminal.com). Price data by [CoinGecko](https://www.coingecko.com). Not financial advice.
