@@ -76,6 +76,16 @@ def fmt_money(value, symbol):
     return f"{symbol}{value:,.2f}"
 
 
+def fmt_compact(value, symbol):
+    """Short money format for the summary cards, e.g. ₦20.91B or $1.25M."""
+    if value is None:
+        return "Unknown"
+    for limit, suffix in ((1e12, "T"), (1e9, "B"), (1e6, "M")):
+        if abs(value) >= limit:
+            return f"{symbol}{value / limit:,.2f}{suffix}"
+    return fmt_money(value, symbol)
+
+
 def short(address: str) -> str:
     """Shorten a long address for display: 7xKX…9fQz"""
     return f"{address[:4]}…{address[-4:]}"
@@ -286,12 +296,12 @@ if address:
 
     st.subheader(f"Wallet {short(address)}")
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric(f"On paper ({CUR})", fmt_money(to_local(paper_usd), cur_symbol),
-              help=f"In USD: {fmt_money(paper_usd, '$')}")
-    m2.metric(f"Sell now, est. ({CUR})", fmt_money(to_local(sell_usd), cur_symbol),
+    m1.metric(f"On paper ({CUR})", fmt_compact(to_local(paper_usd), cur_symbol),
+              help=f"{fmt_money(to_local(paper_usd), cur_symbol)} · in USD: {fmt_money(paper_usd, '$')}")
+    m2.metric(f"Sell now, est. ({CUR})", fmt_compact(to_local(sell_usd), cur_symbol),
               delta=f"-{lost_pct:.1f}%" if lost_pct is not None else None,
               delta_color="inverse" if lost_pct else "off",
-              help=f"In USD: {fmt_money(sell_usd, '$')}")
+              help=f"{fmt_money(to_local(sell_usd), cur_symbol)} · in USD: {fmt_money(sell_usd, '$')}")
     m3.metric("Hard to exit", f"{hard}", help="Holdings that lose over 30% if sold now.")
     m4.metric("Holdings priced", f"{len(priced):,} of {len(rows):,}")
 
