@@ -5,7 +5,8 @@ Run it with:
     streamlit run app.py
 
 Paste a Solana wallet address and see every token it holds, with its
-CoinGecko price, deepest pool liquidity and value in USD and naira.
+CoinGecko price, deepest pool liquidity and value in USD and in the
+user's own currency (naira by default).
 Read only: no wallet connection, no signing, no private keys.
 """
 
@@ -15,6 +16,7 @@ import streamlit as st
 from dotenv import load_dotenv
 
 import coingecko_client as cg
+import currencies as fx
 from solana_reader import SOL_MINT, RpcError, is_valid_solana_address, read_wallet
 
 # --- Settings (from .env) --------------------------------------------------
@@ -42,8 +44,10 @@ def cached_market_data(mints: tuple) -> dict:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def cached_ngn_rate() -> float:
-    return cg.get_usd_to_ngn(CG_API_KEY, CG_BASE_URL)
+def cached_usd_rates() -> dict:
+    """1 USDC in every currency we offer, fetched in one call.
+    Switching currency is then instant, with no extra API calls."""
+    return cg.get_usd_rates(list(fx.CURRENCIES), CG_API_KEY, CG_BASE_URL)
 
 
 # --- Small helpers ---------------------------------------------------------
@@ -93,7 +97,7 @@ div[data-testid="stForm"] {border: 1px solid #2E2650; border-radius: 16px; backg
 
 st.markdown('<div class="hero-title">👜 What\'s my bag really worth?</div>', unsafe_allow_html=True)
 st.markdown('<div class="hero-sub">Paste any Solana wallet address and see what your tokens '
-            'are worth in dollars and naira, and how deep their markets are.</div>',
+            'are worth in dollars and your own currency, and how deep their markets are.</div>',
             unsafe_allow_html=True)
 st.markdown('<span class="pill">🔒 Read only, no wallet connect</span>'
             '<span class="pill">⚡ Live Solana data</span>'
@@ -108,7 +112,8 @@ with st.sidebar:
         "1. **Reads your wallet** from Solana: SOL, classic SPL tokens and Token-2022.\n"
         "2. **Prices each token** with CoinGecko's on-chain data.\n"
         "3. **Finds the deepest pool** for each token, which shows how easy it is to sell.\n"
-        "4. **Converts to naira** using the live USDC → NGN rate."
+        "4. **Converts to your currency** (naira by default, 40+ to choose from) "
+        "using CoinGecko's live USDC rate."
     )
     st.info("We never ask for a private key or seed phrase. Only a public address.")
     if not CG_API_KEY:
@@ -119,12 +124,14 @@ with st.sidebar:
 
 if "address" not in st.session_state:
     st.session_state.address = ""
+if "checked" not in st.session_state:
+    st.session_state.checked = None  # the wallet whose results are on screen
 
 
 def use_example():
     """Fill in the example wallet and run the check."""
     st.session_state.address = EXAMPLE_WALLET
-    st.session_state.run_example = True
+    st.session_state.checked = EXAMPLE_WALLET
 
 
 with st.form("wallet_form"):
@@ -135,20 +142,28 @@ with st.form("wallet_form"):
     submitted = col_btn.form_submit_button("Check my bag", type="primary",
                                            use_container_width=True)
 
-st.button("No wallet handy? Try an example", on_click=use_example, type="tertiary")
-if st.session_state.pop("run_example", False):
-    submitted = True
-    address = EXAMPLE_WALLET
-
-# --- Results ---------------------------------------------------------------
+col_ex, col_cur = st.columns([3, 2])
+col_ex.button("No wallet handy? Try an example", on_click=use_example, type="tertiary")
+currency = col_cur.selectbox(
+    "Show values in", options=list(fx.CURRENCIES), format_func=fx.label,
+    index=list(fx.CURRENCIES).index(fx.DEFAULT_CURRENCY),
+)
+cur_symbol = fx.symbol(currency)
+CUR = currency.upper()
 
 if submitted:
     address = address.strip()
-
     if not is_valid_solana_address(address):
+        st.session_state.checked = None
         st.error("That doesn't look like a Solana wallet address. "
                  "It should be 32–44 characters of letters and numbers (base58).")
         st.stop()
+    st.session_state.checked = address
+
+# --- Results ---------------------------------------------------------------
+
+address = st.session_state.checked
+if address:
 
     with st.spinner("Reading the wallet from Solana…"):
         try:
@@ -163,16 +178,19 @@ if submitted:
 
     # Prices are optional: if CoinGecko fails or there's no key, we still
     # show the holdings, just with "Unknown" values.
-    market, ngn_rate, price_error = {}, None, None
+    market, rate, price_error = {}, None, None
+    try:
+        rate = cached_usd_rates().get(currency)
+    except cg.CoinGeckoError as exc:
+        price_error = str(exc)
     if CG_API_KEY:
         with st.spinner(f"Pricing {len(holdings)} holdings with CoinGecko…"):
             try:
                 market = cached_market_data(tuple(h["mint"] for h in holdings))
-                ngn_rate = cached_ngn_rate()
             except cg.CoinGeckoError as exc:
                 price_error = str(exc)
     else:
-        price_error = "No CoinGecko API key is set, so prices are not shown."
+        price_error = "No CoinGecko API key is set, so token prices are not shown."
 
     if price_error:
         st.warning(f"Showing holdings without prices. {price_error}")
@@ -191,7 +209,7 @@ if submitted:
             "amount": h["amount"],
             "price_usd": price,
             "value_usd": value_usd,
-            "value_ngn": value_usd * ngn_rate if (value_usd is not None and ngn_rate) else None,
+            "value_local": value_usd * rate if (value_usd is not None and rate) else None,
             "pool_usd": info.get("deepest_pool_usd"),
             "pool": info.get("deepest_pool"),
             "mint": h["mint"],
@@ -201,18 +219,18 @@ if submitted:
     rows.sort(key=lambda r: (r["value_usd"] is None, -(r["value_usd"] or 0)))
     priced = [r for r in rows if r["value_usd"] is not None]
     total_usd = sum(r["value_usd"] for r in priced) if priced else None
-    total_ngn = total_usd * ngn_rate if (total_usd is not None and ngn_rate) else None
+    total_local = total_usd * rate if (total_usd is not None and rate) else None
 
     st.subheader(f"Wallet {short(address)}")
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Value on paper (USD)", fmt_money(total_usd, "$"))
-    m2.metric("Value on paper (NGN)", fmt_money(total_ngn, "₦"))
+    m2.metric(f"Value on paper ({CUR})", fmt_money(total_local, cur_symbol))
     m3.metric("Holdings found", f"{len(rows):,}")
     m4.metric("With a price", f"{len(priced):,}")
 
     notes = []
-    if ngn_rate:
-        notes.append(f"Rate used: 1 USDC = ₦{ngn_rate:,.2f}.")
+    if rate:
+        notes.append(f"Rate used: 1 USDC = {cur_symbol}{rate:,.2f} ({CUR}), from CoinGecko.")
     notes.append("Totals only include holdings CoinGecko could price.")
     st.caption(" ".join(notes))
 
@@ -228,7 +246,7 @@ if submitted:
             "Amount": r["amount"],
             "Price (USD)": fmt_money(r["price_usd"], "$"),
             "Value (USD)": fmt_money(r["value_usd"], "$"),
-            "Value (NGN)": fmt_money(r["value_ngn"], "₦"),
+            f"Value ({CUR})": fmt_money(r["value_local"], cur_symbol),
             "Deepest pool (USD)": fmt_money(r["pool_usd"], "$"),
             "Pool": r["pool"] or "Unknown",
             "Program": r["program"],

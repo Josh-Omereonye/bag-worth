@@ -35,3 +35,14 @@ def test_batches_of_50(monkeypatch):
     monkeypatch.setattr(cg, "_get", lambda base, key, path, params=None: calls.append(path) or {})
     cg.get_token_market_data([f"M{i}" for i in range(120)], "key")
     assert len(calls) == 3
+
+
+def test_rates_use_public_api_without_key(monkeypatch):
+    seen = {}
+    def fake_get(base, key, path, params=None):
+        seen["base"] = base
+        return {"usd-coin": {"ngn": 1500, "eur": 0.9}}
+    monkeypatch.setattr(cg, "_get", fake_get)
+    rates = cg.get_usd_rates(["ngn", "eur"], "")
+    assert rates == {"ngn": 1500.0, "eur": 0.9}
+    assert seen["base"] == cg.PUBLIC_BASE_URL

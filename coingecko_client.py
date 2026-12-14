@@ -7,8 +7,8 @@ Endpoints used (checked against docs.coingecko.com on 14 Dec 2026):
   - /onchain/networks/solana/tokens/multi/{addresses}?include=top_pools
         Up to 50 token addresses per call (Analyst plan or above).
         Gives each token's USD price and its top pools with reserve_in_usd.
-  - /simple/price?ids=usd-coin&vs_currencies=ngn
-        The naira value of 1 USDC, used as our USD -> NGN rate.
+  - /simple/price?ids=usd-coin&vs_currencies=ngn,eur,...
+        The value of 1 USDC in each currency, used as our USD -> local rate.
 
 The API key is read from the environment (.env), never written in code.
 """
@@ -18,6 +18,9 @@ import requests
 # The Analyst plan uses the "pro" base URL and this header name.
 DEFAULT_BASE_URL = "https://pro-api.coingecko.com/api/v3"
 KEY_HEADER = "x-cg-pro-api-key"
+
+# CoinGecko's free public API, used only for currency rates when there is no key.
+PUBLIC_BASE_URL = "https://api.coingecko.com/api/v3"
 
 # How many token addresses CoinGecko accepts in one "multi" call.
 BATCH_SIZE = 50
@@ -113,11 +116,19 @@ def get_token_market_data(mints: list, api_key: str, base_url: str = DEFAULT_BAS
     return results
 
 
-def get_usd_to_ngn(api_key: str, base_url: str = DEFAULT_BASE_URL) -> float:
-    """Return how many naira 1 USDC is worth (our USD -> NGN rate)."""
+def get_usd_rates(currencies: list, api_key: str, base_url: str = DEFAULT_BASE_URL) -> dict:
+    """
+    Return how much 1 USDC is worth in each currency, e.g. {"ngn": 1377.9, "eur": 0.92}.
+    We use USDC as our "1 US dollar" because the token prices are in USD.
+
+    This endpoint also works on CoinGecko's free public API, so if there is
+    no API key we use that instead (rate-limited, but fine for one call).
+    """
+    if not api_key:
+        base_url = PUBLIC_BASE_URL
     body = _get(base_url, api_key, "/simple/price",
-                params={"ids": "usd-coin", "vs_currencies": "ngn"})
-    rate = body.get("usd-coin", {}).get("ngn")
-    if rate is None:
-        raise CoinGeckoError("CoinGecko didn't return a naira rate for USDC.")
-    return float(rate)
+                params={"ids": "usd-coin", "vs_currencies": ",".join(currencies)})
+    rates = body.get("usd-coin", {})
+    if not rates:
+        raise CoinGeckoError("CoinGecko didn't return any currency rates for USDC.")
+    return {code: float(rate) for code, rate in rates.items()}

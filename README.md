@@ -1,6 +1,6 @@
 # 👜 What's my bag really worth?
 
-Paste a Solana wallet address and see what your tokens are worth in dollars and naira, and how deep their markets are. **Read only:** no wallet connection, no signing, no private keys.
+Paste a Solana wallet address and see what your tokens are worth in dollars and in your own currency (naira by default, 40+ to choose from), and how deep their markets are. **Read only:** no wallet connection, no signing, no private keys.
 
 Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps track.
 
@@ -13,7 +13,7 @@ Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps tr
 | 1 | Paste a wallet address (read only) | ✅ Done |
 | 2 | Read holdings from Solana RPC (SOL, Token, Token-2022) | ✅ Done, tested live |
 | 3 | Price and deepest pool liquidity from CoinGecko | ✅ Code done, live test pending an API key |
-| 4 | USD → NGN rate from CoinGecko | ✅ Code done |
+| 4 | Local currency rate from CoinGecko (pick from 40+, naira by default) | ✅ Done, tested live |
 | 5 | Sell estimate, percentage lost and flags | ⏳ Next |
 
 ## Setup (Mac)
@@ -56,15 +56,19 @@ Empty token accounts are skipped, and several accounts for the same mint are add
 `coingecko_client.py` calls:
 
 - `/onchain/networks/solana/tokens/multi/{addresses}?include=top_pools`, in batches of 50 mints, for each token's USD price, name, symbol and top pools. The **deepest pool** is the top pool with the largest `reserve_in_usd`.
-- `/simple/price?ids=usd-coin&vs_currencies=ngn` for the naira rate.
+- `/simple/price?ids=usd-coin&vs_currencies=ngn,eur,gbp,...` for the value of 1 USDC in every currency the app offers, in one call. Switching currency is then instant. This call falls back to CoinGecko's free public API when no key is set. The currency list is in `currencies.py`.
 
 Results are cached (5 minutes for prices, 10 for the rate). A token with no price shows "Unknown" and is never counted as zero.
 
 ## Screenshots
 
-Holdings for a public wallet, read live from Solana. These screenshots were taken without a CoinGecko key, so prices show as "Unknown".
+Holdings for a public wallet, read live from Solana. These screenshots were taken without a CoinGecko key, so token prices show as "Unknown". The currency rate is live.
 
 ![Results](docs/ui-results.png)
+
+Switch currency at any time, without re-reading the wallet:
+
+![Currency switch](docs/ui-currency.png)
 
 Invalid addresses get a clear message:
 
