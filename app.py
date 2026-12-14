@@ -318,11 +318,11 @@ if address:
     with st.expander("How is \"if you sold now\" worked out?"):
         st.markdown(
             "We take each token's **deepest pool** on CoinGecko, with liquidity **L** in USD, "
-            "and treat the market as a constant-product pool whose other side is worth "
-            "**R = L**. Selling a holding worth **V** on paper gives roughly:\n\n"
-            "> **estimated proceeds = V × R / (R + V) × (1 − 0.4% fee)**\n\n"
-            "We tuned this against real Jupiter quotes: for one token at $100, $1,000 and "
-            "$5,000 it landed within 0.1 percentage points. It is still an **estimate**: "
+            "and treat the market as a constant-product pool whose SOL or USDC side is worth "
+            "**R = L / 2**. Selling a holding worth **V** on paper gives roughly:\n\n"
+            "> **estimated proceeds = V × R / (R + V) × (1 − 1% fee)**\n\n"
+            "We tuned this against real Jupiter quotes for two tokens: for sales from $59 to "
+            "$5,000 it landed within 1.3 percentage points. It is still an **estimate**: "
             "real routes, fees and concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, "
             "Meteora DLMM) vary by token. SOL and major stablecoins trade everywhere, so we "
             "show their paper value instead.\n\n"
