@@ -76,39 +76,55 @@ Attribution is shown right under the results table ("On-chain data provided by G
 
 ## How the sell estimate works
 
-For each token we take its **deepest pool** on CoinGecko, with liquidity `L` in USD, and treat the market as a constant-product pool whose other side is worth `R = L`. Selling a holding worth `V` on paper gives roughly:
+For each token we take its **deepest pool** on CoinGecko, with liquidity `L` in USD, and treat the market as a constant-product pool whose SOL or USDC side is worth `R = L / 2` (CoinGecko's `L` counts both sides of the pool). Selling a holding worth `V` on paper gives roughly:
 
 ```
-estimated proceeds = V * R / (R + V) * (1 - 0.004)
+estimated proceeds = V * R / (R + V) * (1 - 0.01)
 ```
 
-- `0.004` is a 0.4% allowance for pool and routing fees.
+- `0.01` is a 1% allowance for pool and routing fees. Small pump.fun tokens pay more than big ones.
 - This is an **estimate**. Real routes, fees and concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) vary by token.
 - SOL and major stablecoins (USDC, USDT, PYUSD) are not estimated. Their paper value is shown, because they trade deeply everywhere.
 - No price or no pool means "Unknown". It is never counted as zero or as full value.
 - Flags: 🟢 **Easy to sell** under 5% lost, 🟠 **Careful** 5–30%, 🔴 **Hard to exit** over 30%.
 - Both totals ("On paper" and "Sell now") cover the same holdings: those with a price and a pool.
 
-The formula is in `sell_estimate.py` and unit-tested in `tests/test_sell_estimate.py`, including a test against the real quotes below.
+The formula is in `sell_estimate.py` and unit-tested in `tests/test_sell_estimate.py`, including tests against the real quotes below.
 
 ### Accuracy check against real Jupiter quotes
 
-We started with the brief's method, a 50/50 pool with `R = L / 2` and no fees. Then we compared it with Jupiter's quoted output for selling **LEVER** (Market order, jup.ag, 14 Dec 2026 around 14:51–14:55 UTC). The liquidity was $19.7k–$19.8k and the price about $0.000297, both as shown on the same Jupiter page.
+We compared the formula with Jupiter's quoted output (Market order, jup.ag, 14 Dec 2026) for two small pump.fun tokens. Each trades in a single PumpSwap pool against SOL, so Jupiter has no other route to spread a sale over.
 
-| Sold | On paper | Jupiter quote | First method (`R = L/2`, no fee) | Current method (`R = L`, 0.4% fee) |
+**Liquidity is measured two ways.** The app uses CoinGecko/GeckoTerminal's `reserve_in_usd`, which counts *both* sides of the pool. Jupiter's "Liquidity" number is about half of that, roughly one side. For HALF at the time of the quotes, GeckoTerminal showed **$11,632** and Jupiter **$5.37k**. For LEVER right now it is $30,994 vs $15,962. Our first calibration (LEVER only) used Jupiter's number as `L` and settled on `R = L`. Applied to CoinGecko's two-sided figure, that made every pool look twice as deep as it is. The HALF test exposed this.
+
+**HALF** (Half and Half, `7rBnpL5RwqKp1HFMwwMQHQsdmyeKrJVLzaYGqSNypump`), quotes 22:13–22:14 UTC, price about $0.0000394, GeckoTerminal `L` = $11,632:
+
+| Sold | On paper | Jupiter quote | Old method (`R = L`, 0.4% fee) | Current method (`R = L/2`, 1% fee) |
 |---|---|---|---|---|
-| 3,459.84 LEVER | $1.03 | 0.017575533 SOL ≈ $1.01 (−1.9%*) | $1.03 (−0.01%) | $1.03 (−0.41%) |
-| 333,500 LEVER | $99.22 | 1.710685336 SOL ≈ $98.30 (−0.93%) | $98.24 (−0.99%) | $98.33 (−0.90%) |
-| 3,350,000 LEVER | $996.74 | 16.43850122 SOL ≈ $944.78 (−5.21%) | $905.57 (−9.15%) | $945.17 (−5.17%) |
-| 16,800,000 LEVER | $4,998.62 | 69.078883176 SOL ≈ $3,973.09 (−20.52%) | $3,321.54 (−33.55%) | $3,975.09 (−20.48%) |
+| 20,226.88 HALF* | $0.76 | 0.013346206 SOL ≈ $0.75 (−1.12%) | $0.76 (−0.41%) | $0.76 (−1.01%) |
+| 1,500,000 HALF | $59.09 | 1.017342188 SOL ≈ $57.26 (−3.07%) | $58.56 (−0.90%) | $57.91 (−2.00%) |
+| 15,000,000 HALF | $590.97 | 9.399257198 SOL ≈ $529.09 (−10.48%) | $560.15 (−5.22%) | $531.10 (−10.13%) |
+| 75,000,000 HALF | $2,954.89 | 35.118821942 SOL ≈ $1,975.82 (−33.14%) | $2,346.89 (−20.58%) 🟠 | $1,939.80 (−34.35%) 🔴 |
 
-\* Jupiter rounds dollar values to the cent, so the loss on a $1 sale can't be measured precisely.
+\* Quoted 8 minutes earlier at a price of about $0.0000377.
+
+**LEVER** (`52a6B3qpwGN9daQBTu8kvbXQVgThuiGMJE1mmCEgpump`), quotes 14:51–14:55 UTC, price about $0.000297. Jupiter showed $19.7k–$19.8k liquidity, so we take the two-sided `L` as about **$39,600**. That is an estimate: we didn't record GeckoTerminal's figure at the time.
+
+| Sold | On paper | Jupiter quote | Old method (`R = L`, 0.4% fee) | Current method (`R = L/2`, 1% fee) |
+|---|---|---|---|---|
+| 3,459.84 LEVER | $1.03 | 0.017575533 SOL ≈ $1.01 (−1.9%†) | $1.03 (−0.40%) | $1.02 (−1.01%) |
+| 333,500 LEVER | $99.22 | 1.710685336 SOL ≈ $98.30 (−0.93%) | $98.58 (−0.65%) | $97.74 (−1.49%) |
+| 3,350,000 LEVER | $996.74 | 16.43850122 SOL ≈ $944.78 (−5.21%) | $968.38 (−2.85%) | $939.48 (−5.74%) |
+| 16,800,000 LEVER | $4,998.62 | 69.078883176 SOL ≈ $3,973.09 (−20.52%) | $4,420.62 (−11.56%) | $3,951.15 (−20.96%) |
+
+† Jupiter rounds dollar values to the cent, so the loss on a $1 sale can't be measured precisely.
 
 **What we learned:**
 
-- The first method was far too pessimistic for bigger sales. At $5,000 it predicted a 33.6% loss when the real quote was 20.5%, which would have wrongly flagged a "Careful" token as "Hard to exit". Jupiter splits a sale across pools and routes, so the market behaves about twice as deep as a single 50/50 pool.
-- With `R = L` and a 0.4% fee, the three measurable quotes are within 0.1 percentage points.
-- **Limits of this check:** it covers one token, one day and one moment. Jupiter's liquidity figure may also differ from the CoinGecko deepest-pool figure the app uses. Tokens whose liquidity sits mostly in concentrated pools may behave differently. The method is a rough guide, not a quote.
+- With CoinGecko's two-sided liquidity, the right depth is `R = L / 2`, the SOL side of the pool. That is the textbook constant-product model the brief started from.
+- The old `R = L` setting was far too optimistic. It put HALF's 75M sale at a 20.6% loss ("Careful") when Jupiter quoted 33.1% ("Hard to exit").
+- The fee differs by token: LEVER fits best near 0.4%, HALF near 2%. Part of HALF's gap is that Jupiter's dollar price for HALF sat about 1–2% above the pool's own price. A 1% fee is the compromise. All six sales of $59 and up land within 1.3 percentage points of Jupiter, and both tokens get the same flag Jupiter's loss would give.
+- **Limits of this check:** two tokens, one day, both single pump.fun pools. Tokens with several pools or concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) may behave differently. The method is a rough guide, not a quote.
 - **On-chain exit only, not cash in hand.** The "Sell now" figure models on-chain slippage and pool fees only. It doesn't include the cost of cashing out to fiat such as naira: P2P spreads, exchange and withdrawal fees, and the off-ramp's own rate versus the USD price. For many users, for example in Nigeria where tokens often have to go through P2P or another exchange before they become naira, that is a real extra haircut on top of what the app shows. This is a known limit by design: the app estimates on-chain exit value, not real-world off-ramp proceeds.
 
 ## Screenshots

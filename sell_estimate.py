@@ -11,13 +11,16 @@ Method:
 
         estimated proceeds = V * R / (R + V) * (1 - FEE)
 
-Calibration (14 Dec 2026): the brief started with R = L / 2 and no fee.
-Checked against 4 real Jupiter quotes for LEVER (liquidity $19.8k, sales of
-$1, $100, $1,000 and $5,000), that was far too pessimistic for bigger sales
-(33.6% lost predicted vs 20.5% quoted at $5,000). Jupiter splits sales across
-pools, so the market acts about twice as deep. With R = L and a 0.4% fee,
-all three measurable quotes land within 0.1 percentage points.
-This is ONE token on ONE day, so treat the numbers as a rough guide.
+Calibration (14 Dec 2026), checked against real Jupiter quotes for two
+pump.fun tokens that each trade in ONE PumpSwap pool, LEVER and HALF:
+  - CoinGecko/GeckoTerminal's reserve_in_usd (our L) counts BOTH sides of the
+    pool. Jupiter's "Liquidity" figure is about half of it (one side). The
+    first LEVER calibration mixed the two up and set R = L, which made every
+    market look twice as deep as it is. For HALF that predicted a 20.6% loss
+    on a sale Jupiter quoted at 33.1%.
+  - So R = L / 2 (the SOL side of the pool) plus a 1% fee. All six sales of
+    $59 and up land within 1.3 percentage points of Jupiter.
+Two tokens on one day, so treat the numbers as a rough guide.
 
 Limits, shown in the app and README too:
   - One pool, no fees, no routing across several pools.
@@ -38,8 +41,8 @@ MAJOR_ASSETS = {
 }
 
 # Calibrated against Jupiter quotes (see the note at the top of this file).
-DEPTH_FACTOR = 1.0   # R = DEPTH_FACTOR * L   (the brief's starting point was 0.5)
-FEE = 0.004          # 0.4% for pool and routing fees
+DEPTH_FACTOR = 0.5   # R = DEPTH_FACTOR * L: the SOL/USDC side of the pool
+FEE = 0.01           # 1% for pool and routing fees (pump.fun pools charge more)
 
 # Flag thresholds (percentage of paper value lost when selling).
 EASY_BELOW = 5.0     # under 5% lost   -> "Easy to sell"
