@@ -71,34 +71,66 @@ def short(address: str) -> str:
 
 st.set_page_config(page_title="What's my bag really worth?", page_icon="👜", layout="wide")
 
-# A little CSS for a gradient title and card-style metrics.
+# Styling: deep teal-to-black background, white bold type and a neon lime accent.
+LIME = "#8CFF1A"
 st.markdown("""
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap');
+html, body, [class*="css"], .stApp, .stMarkdown, button, input {font-family: 'Poppins', sans-serif;}
+.stApp {background: radial-gradient(ellipse at top left, #08403F 0%, #03201F 40%, #000000 100%);}
+section[data-testid="stSidebar"] {background: #031716; border-right: 1px solid #0F3A38;}
+header[data-testid="stHeader"] {background: transparent;}
 .block-container {padding-top: 2.5rem; max-width: 1200px;}
-.hero-title {
-    font-size: 2.8rem; font-weight: 800; line-height: 1.1; margin-bottom: .3rem;
-    background: linear-gradient(90deg, #9945FF 0%, #14F195 100%);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+
+.brand {
+    display: inline-flex; align-items: center; gap: .45rem; padding: .35rem .9rem;
+    border: 2px solid #FFFFFF; border-radius: 12px; color: #FFFFFF;
+    font-weight: 600; font-size: 1rem; margin-bottom: 1.4rem;
 }
-.hero-sub {color: #A9A3C7; font-size: 1.1rem; margin-bottom: 1.2rem;}
+.brand b {color: #8CFF1A; font-size: 1.3rem; line-height: 1;}
+.hero-title {font-size: 3.4rem; line-height: 1.08; color: #FFFFFF; margin-bottom: .6rem;}
+.hero-title .bold {font-weight: 800;}
+.hero-title .light {font-weight: 300;}
+.hero-title .lime {font-weight: 800; color: #8CFF1A;}
+.hero-sub {color: #B9CFCB; font-size: 1.1rem; margin-bottom: 1.2rem; max-width: 780px;}
 .pill {
-    display: inline-block; padding: .2rem .7rem; margin-right: .4rem; border-radius: 999px;
-    background: #1A1530; border: 1px solid #2E2650; color: #C9C3E6; font-size: .85rem;
+    display: inline-block; padding: .25rem .8rem; margin: 0 .4rem .4rem 0; border-radius: 999px;
+    background: rgba(255,255,255,.06); border: 1px solid #1E4D4A; color: #E6F2EF; font-size: .85rem;
 }
+
+/* White pill buttons with slate text, like the "Watch Now" button */
+div[data-testid="stFormSubmitButton"] button, button[kind="primary"] {
+    background: #FFFFFF !important; color: #3E5C6B !important; border: none !important;
+    border-radius: 999px !important; font-weight: 600 !important;
+    box-shadow: 0 6px 20px rgba(140,255,26,.15);
+}
+div[data-testid="stFormSubmitButton"] button:hover, button[kind="primary"]:hover {
+    background: #8CFF1A !important; color: #03201F !important;
+}
+button[kind="tertiary"] p {color: #8CFF1A !important;}
+
+div[data-testid="stForm"] {border: 1px solid #1E4D4A; border-radius: 18px; background: rgba(3,32,31,.7);}
+div[data-testid="stTextInput"] input {border-radius: 999px;}
+
 div[data-testid="stMetric"] {
-    background: linear-gradient(160deg, #1A1530 0%, #151026 100%);
-    border: 1px solid #2E2650; border-radius: 16px; padding: 1rem 1.2rem;
+    background: rgba(255,255,255,.04); border: 1px solid #1E4D4A;
+    border-radius: 18px; padding: 1rem 1.2rem;
 }
-div[data-testid="stMetricValue"] {font-size: 1.9rem;}
-div[data-testid="stForm"] {border: 1px solid #2E2650; border-radius: 16px; background: #151026;}
-.footer {color: #7D769C; font-size: .85rem; margin-top: 2rem;}
-.footer a {color: #14F195;}
+div[data-testid="stMetricLabel"] p {color: #B9CFCB;}
+div[data-testid="stMetricValue"] {font-size: 1.8rem; font-weight: 800; color: #FFFFFF;}
+h2, h3 {color: #FFFFFF !important; font-weight: 800 !important;}
+
+.footer {color: #7FA39E; font-size: .85rem; margin-top: 2rem;}
+.footer a {color: #8CFF1A;}
 </style>
 """, unsafe_allow_html=True)
 
-st.markdown('<div class="hero-title">👜 What\'s my bag really worth?</div>', unsafe_allow_html=True)
+st.markdown('<div class="brand"><b>✱</b> Bag Check</div>', unsafe_allow_html=True)
+st.markdown('<div class="hero-title"><span class="bold">What\'s my bag</span><br>'
+            '<span class="light">really </span><span class="lime">worth?</span></div>',
+            unsafe_allow_html=True)
 st.markdown('<div class="hero-sub">Paste any Solana wallet address and see what your tokens '
-            'are worth in dollars and your own currency, and how deep their markets are.</div>',
+            'are worth in dollars and your own currency, and what you\'d really get if you sold now.</div>',
             unsafe_allow_html=True)
 st.markdown('<span class="pill">🔒 Read only, no wallet connect</span>'
             '<span class="pill">⚡ Live Solana data</span>'
@@ -142,7 +174,7 @@ with st.form("wallet_form"):
     address = col_in.text_input("Solana wallet address", key="address",
                                 placeholder="Paste a public address, e.g. 7xKX…",
                                 label_visibility="collapsed")
-    submitted = col_btn.form_submit_button("Check my bag", type="primary",
+    submitted = col_btn.form_submit_button("Check my bag  →", type="primary",
                                            width="stretch")
 
 col_ex, col_cur = st.columns([3, 2])
@@ -242,7 +274,7 @@ if address:
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(f"On paper ({CUR})", fmt_money(to_local(paper_usd), cur_symbol),
               help=f"In USD: {fmt_money(paper_usd, '$')}")
-    m2.metric(f"If you sold now ({CUR}, estimate)", fmt_money(to_local(sell_usd), cur_symbol),
+    m2.metric(f"Sell now, est. ({CUR})", fmt_money(to_local(sell_usd), cur_symbol),
               delta=f"-{lost_pct:.1f}%" if lost_pct is not None else None,
               delta_color="inverse" if lost_pct else "off",
               help=f"In USD: {fmt_money(sell_usd, '$')}")

@@ -1,10 +1,10 @@
-# Streamlit theme: dark with Solana-style purple and green accents.
+# Streamlit theme: deep teal and black, white text, neon lime accent.
 [theme]
 base = "dark"
-primaryColor = "#14F195"
-backgroundColor = "#0E0B1A"
-secondaryBackgroundColor = "#1A1530"
-textColor = "#ECEAF6"
+primaryColor = "#8CFF1A"
+backgroundColor = "#03201F"
+secondaryBackgroundColor = "#0A2E2C"
+textColor = "#FFFFFF"
 font = "sans serif"
 
 [browser]
