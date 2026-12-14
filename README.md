@@ -14,7 +14,7 @@ Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps tr
 | 2 | Read holdings from Solana RPC (SOL, Token, Token-2022) | ✅ Done, tested live |
 | 3 | Price and deepest pool liquidity from CoinGecko | ✅ Code done, live test pending an API key |
 | 4 | Local currency rate from CoinGecko (pick from 40+, naira by default) | ✅ Done, tested live |
-| 5 | Sell estimate, percentage lost, flags and both totals | ✅ Code done, formula unit-tested; live check pending an API key |
+| 5 | Sell estimate, percentage lost, flags and both totals | ✅ Done, calibrated against real Jupiter quotes |
 
 ## Setup (Mac)
 
@@ -62,31 +62,39 @@ Results are cached (5 minutes for prices, 10 for the rate). A token with no pric
 
 ## How the sell estimate works
 
-For each token we take its **deepest pool** on CoinGecko, with liquidity `L` in USD, and treat it as a simple 50/50 constant-product pool. The side you would sell into is worth `R = L / 2`. Selling a holding worth `V` on paper gives roughly:
+For each token we take its **deepest pool** on CoinGecko, with liquidity `L` in USD, and treat the market as a constant-product pool whose other side is worth `R = L`. Selling a holding worth `V` on paper gives roughly:
 
 ```
-estimated proceeds = V * R / (R + V)
+estimated proceeds = V * R / (R + V) * (1 - 0.004)
 ```
 
-- This is an **estimate**: one pool, no fees, no routing across pools.
-- Concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) can differ a lot, in either direction.
+- `0.004` is a 0.4% allowance for pool and routing fees.
+- This is an **estimate**. Real routes, fees and concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) vary by token.
 - SOL and major stablecoins (USDC, USDT, PYUSD) are not estimated. Their paper value is shown, because they trade deeply everywhere.
 - No price or no pool means "Unknown". It is never counted as zero or as full value.
 - Flags: 🟢 **Easy to sell** under 5% lost, 🟠 **Careful** 5–30%, 🔴 **Hard to exit** over 30%.
-- Both totals ("On paper" and "If you sold now") cover the same holdings: those with a price and a pool.
+- Both totals ("On paper" and "Sell now") cover the same holdings: those with a price and a pool.
 
-The formula is in `sell_estimate.py` and unit-tested in `tests/test_sell_estimate.py`.
+The formula is in `sell_estimate.py` and unit-tested in `tests/test_sell_estimate.py`, including a test against the real quotes below.
 
-### Accuracy check against real swap quotes
+### Accuracy check against real Jupiter quotes
 
-Compared against Jupiter's quoted output (Market order, 14 Dec 2026, ~14:51 UTC). Pool liquidity and price are the figures Jupiter showed on the same page.
+We started with the brief's method, a 50/50 pool with `R = L / 2` and no fees. Then we compared it with Jupiter's quoted output for selling **LEVER** (Market order, jup.ag, 14 Dec 2026 around 14:51–14:55 UTC). The liquidity was $19.7k–$19.8k and the price about $0.000297, both as shown on the same Jupiter page.
 
-| Token | Liquidity | Sold (on paper) | Our estimate | Jupiter quote | Gap |
-|---|---|---|---|---|---|
-| LEVER | $19.7k | 3,459.84 LEVER (≈ $1.03) | ≈ $1.03 (0.01% lost) | 0.017575533 SOL ≈ $1.01 (−2.15%) | ~2 points, but see note |
-| LEVER | $19.8k | 333,500 LEVER (≈ $99.22) | ≈ $98.24 (0.99% lost) | 1.710685336 SOL ≈ $98.30 (−0.92%) | 0.07 points: very close |
+| Sold | On paper | Jupiter quote | First method (`R = L/2`, no fee) | Current method (`R = L`, 0.4% fee) |
+|---|---|---|---|---|
+| 3,459.84 LEVER | $1.03 | 0.017575533 SOL ≈ $1.01 (−1.9%*) | $1.03 (−0.01%) | $1.03 (−0.41%) |
+| 333,500 LEVER | $99.22 | 1.710685336 SOL ≈ $98.30 (−0.93%) | $98.24 (−0.99%) | $98.33 (−0.90%) |
+| 3,350,000 LEVER | $996.74 | 16.43850122 SOL ≈ $944.78 (−5.21%) | $905.57 (−9.15%) | $945.17 (−5.17%) |
+| 16,800,000 LEVER | $4,998.62 | 69.078883176 SOL ≈ $3,973.09 (−20.52%) | $3,321.54 (−33.55%) | $3,975.09 (−20.48%) |
 
-**What this shows so far:** at about $100 the estimate is within a tenth of a percentage point of Jupiter's quote. On the ~$1 sale, Jupiter's dollar figures are rounded to the cent ($1.03 vs $1.01), so its −2.15% could really be anywhere from about −1% to −3%. Small sales likely also carry a fixed routing cost that our formula leaves out. Quotes at larger sizes (≈ $1,000 and ≈ $5,000) are still needed to test the price-impact part properly.
+\* Jupiter rounds dollar values to the cent, so the loss on a $1 sale can't be measured precisely.
+
+**What we learned:**
+
+- The first method was far too pessimistic for bigger sales. At $5,000 it predicted a 33.6% loss when the real quote was 20.5%, which would have wrongly flagged a "Careful" token as "Hard to exit". Jupiter splits a sale across pools and routes, so the market behaves about twice as deep as a single 50/50 pool.
+- With `R = L` and a 0.4% fee, the three measurable quotes are within 0.1 percentage points.
+- **Limits of this check:** it covers one token, one day and one moment. Jupiter's liquidity figure may also differ from the CoinGecko deepest-pool figure the app uses. Tokens whose liquidity sits mostly in concentrated pools may behave differently. The method is a rough guide, not a quote.
 
 ## Screenshots
 

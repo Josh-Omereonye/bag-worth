@@ -3,13 +3,21 @@ sell_estimate.py
 ----------------
 A rough "what would I actually get if I sold now?" estimate.
 
-Method (from the project brief):
-  - L = the token's deepest pool liquidity in USD (both sides of the pool).
-  - Assume a simple 50/50 constant-product pool (x * y = k), so the other
-    side of the pool is worth R = L / 2.
-  - Selling a position worth V (on paper) into that pool gives roughly:
+Method:
+  - L = the token's deepest pool liquidity in USD.
+  - Treat the market as a constant-product pool (x * y = k) whose "other side"
+    is worth R = DEPTH_FACTOR * L.
+  - Selling a position worth V (on paper) gives roughly:
 
-        estimated proceeds = V * R / (R + V)
+        estimated proceeds = V * R / (R + V) * (1 - FEE)
+
+Calibration (14 Dec 2026): the brief started with R = L / 2 and no fee.
+Checked against 4 real Jupiter quotes for LEVER (liquidity $19.8k, sales of
+$1, $100, $1,000 and $5,000), that was far too pessimistic for bigger sales
+(33.6% lost predicted vs 20.5% quoted at $5,000). Jupiter splits sales across
+pools, so the market acts about twice as deep. With R = L and a 0.4% fee,
+all three measurable quotes land within 0.1 percentage points.
+This is ONE token on ONE day, so treat the numbers as a rough guide.
 
 Limits, shown in the app and README too:
   - One pool, no fees, no routing across several pools.
@@ -29,6 +37,10 @@ MAJOR_ASSETS = {
     "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo": "PYUSD",
 }
 
+# Calibrated against Jupiter quotes (see the note at the top of this file).
+DEPTH_FACTOR = 1.0   # R = DEPTH_FACTOR * L   (the brief's starting point was 0.5)
+FEE = 0.004          # 0.4% for pool and routing fees
+
 # Flag thresholds (percentage of paper value lost when selling).
 EASY_BELOW = 5.0     # under 5% lost   -> "Easy to sell"
 CAREFUL_UP_TO = 30.0  # 5% to 30% lost -> "Careful", above -> "Hard to exit"
@@ -46,8 +58,9 @@ def estimate_proceeds(paper_value_usd: float, pool_liquidity_usd: float) -> floa
         return 0.0
     if pool_liquidity_usd <= 0:
         return 0.0  # an empty pool can't pay anything
-    other_side = pool_liquidity_usd / 2  # R
-    return paper_value_usd * other_side / (other_side + paper_value_usd)
+    other_side = pool_liquidity_usd * DEPTH_FACTOR  # R
+    after_impact = paper_value_usd * other_side / (other_side + paper_value_usd)
+    return after_impact * (1 - FEE)
 
 
 def percent_lost(paper_value_usd: float, proceeds_usd: float) -> float:

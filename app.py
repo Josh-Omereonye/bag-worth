@@ -292,13 +292,14 @@ if address:
     with st.expander("How is \"if you sold now\" worked out?"):
         st.markdown(
             "We take each token's **deepest pool** on CoinGecko, with liquidity **L** in USD, "
-            "and treat it as a simple 50/50 pool. The side you'd be selling into is worth "
-            "**R = L / 2**. Selling a holding worth **V** on paper gives roughly:\n\n"
-            "> **estimated proceeds = V × R / (R + V)**\n\n"
-            "This is an **estimate**. It assumes one pool, no fees and no routing. "
-            "Concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) "
-            "can be quite different, in either direction. SOL and major stablecoins "
-            "trade everywhere, so we show their paper value instead.\n\n"
+            "and treat the market as a constant-product pool whose other side is worth "
+            "**R = L**. Selling a holding worth **V** on paper gives roughly:\n\n"
+            "> **estimated proceeds = V × R / (R + V) × (1 − 0.4% fee)**\n\n"
+            "We tuned this against real Jupiter quotes: for one token at $100, $1,000 and "
+            "$5,000 it landed within 0.1 percentage points. It is still an **estimate**: "
+            "real routes, fees and concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, "
+            "Meteora DLMM) vary by token. SOL and major stablecoins trade everywhere, so we "
+            "show their paper value instead.\n\n"
             "**Flags:** 🟢 under 5% lost · 🟠 5–30% lost · 🔴 over 30% lost."
         )
 
