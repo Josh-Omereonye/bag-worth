@@ -32,6 +32,13 @@ Open http://localhost:8501, paste a wallet address, or click **Try an example**.
 
 Run the tests with `pytest`.
 
+## Deploy (Streamlit Community Cloud, free)
+
+1. Sign in at [share.streamlit.io](https://share.streamlit.io) with the GitHub account that owns this repo.
+2. Click **Create app**, choose this repo, branch `main`, main file `app.py`.
+3. Under **Advanced settings → Secrets**, paste the lines from `.streamlit/secrets.toml.example` with your real CoinGecko key. The key stays in Streamlit's secret store and never touches the repo.
+4. Click **Deploy**.
+
 ### Settings (`.env`)
 
 | Variable | What it is |

@@ -8,3 +8,6 @@ __pycache__/
 venv/
 .pytest_cache/
 .DS_Store
+
+# Streamlit Cloud / local secrets: never commit
+.streamlit/secrets.toml

@@ -23,9 +23,23 @@ from solana_reader import SOL_MINT, RpcError, is_valid_solana_address, read_wall
 # --- Settings (from .env) --------------------------------------------------
 
 load_dotenv()
-RPC_URL = os.getenv("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com")
-CG_API_KEY = os.getenv("COINGECKO_API_KEY", "")
-CG_BASE_URL = os.getenv("COINGECKO_BASE_URL", cg.DEFAULT_BASE_URL)
+
+
+def setting(name: str, default: str = "") -> str:
+    """Read a setting from .env / environment first, then from Streamlit secrets
+    (used when deployed on Streamlit Community Cloud)."""
+    value = os.getenv(name)
+    if value:
+        return value
+    try:
+        return str(st.secrets.get(name, default))
+    except Exception:  # no secrets file at all, e.g. running locally
+        return default
+
+
+RPC_URL = setting("SOLANA_RPC_URL", "https://api.mainnet-beta.solana.com")
+CG_API_KEY = setting("COINGECKO_API_KEY")
+CG_BASE_URL = setting("COINGECKO_BASE_URL", cg.DEFAULT_BASE_URL)
 
 # A well-known public wallet people can try without pasting their own.
 EXAMPLE_WALLET = "86xCnPeV69n6t3DnyGvkKobf9FdN2H9oiVDdaMpo2MMY"
