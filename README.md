@@ -83,9 +83,10 @@ Compared against Jupiter's quoted output (Market order, 14 Dec 2026, ~14:51 UTC)
 
 | Token | Liquidity | Sold (on paper) | Our estimate | Jupiter quote | Gap |
 |---|---|---|---|---|---|
-| LEVER | $19.7k | 3,459.84 LEVER (≈ $1.03) | ≈ $1.03 (0.01% lost) | 0.017575533 SOL ≈ $1.01 (−2.15%) | We underestimate the loss by about 2 points |
+| LEVER | $19.7k | 3,459.84 LEVER (≈ $1.03) | ≈ $1.03 (0.01% lost) | 0.017575533 SOL ≈ $1.01 (−2.15%) | ~2 points, but see note |
+| LEVER | $19.8k | 333,500 LEVER (≈ $99.22) | ≈ $98.24 (0.99% lost) | 1.710685336 SOL ≈ $98.30 (−0.92%) | 0.07 points: very close |
 
-**What this shows so far:** for a small sale, price impact is tiny, so the loss Jupiter shows is mostly **pool and routing fees**, which our formula leaves out. More quotes at larger sizes are needed to test the price-impact part. Results will be added here as they come in.
+**What this shows so far:** at about $100 the estimate is within a tenth of a percentage point of Jupiter's quote. On the ~$1 sale, Jupiter's dollar figures are rounded to the cent ($1.03 vs $1.01), so its −2.15% could really be anywhere from about −1% to −3%. Small sales likely also carry a fixed routing cost that our formula leaves out. Quotes at larger sizes (≈ $1,000 and ≈ $5,000) are still needed to test the price-impact part properly.
 
 ## Screenshots
 
