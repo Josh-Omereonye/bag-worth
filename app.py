@@ -17,6 +17,7 @@ from dotenv import load_dotenv
 
 import coingecko_client as cg
 import currencies as fx
+import sell_estimate as se
 from solana_reader import SOL_MINT, RpcError, is_valid_solana_address, read_wallet
 
 # --- Settings (from .env) --------------------------------------------------
@@ -112,7 +113,9 @@ with st.sidebar:
         "1. **Reads your wallet** from Solana: SOL, classic SPL tokens and Token-2022.\n"
         "2. **Prices each token** with CoinGecko's on-chain data.\n"
         "3. **Finds the deepest pool** for each token, which shows how easy it is to sell.\n"
-        "4. **Converts to your currency** (naira by default, 40+ to choose from) "
+        "4. **Estimates what you'd get if you sold now** and flags tokens "
+        "that are hard to exit.\n"
+        "5. **Converts to your currency** (naira by default, 40+ to choose from) "
         "using CoinGecko's live USDC rate."
     )
     st.info("We never ask for a private key or seed phrase. Only a public address.")
@@ -140,7 +143,7 @@ with st.form("wallet_form"):
                                 placeholder="Paste a public address, e.g. 7xKX…",
                                 label_visibility="collapsed")
     submitted = col_btn.form_submit_button("Check my bag", type="primary",
-                                           use_container_width=True)
+                                           width="stretch")
 
 col_ex, col_cur = st.columns([3, 2])
 col_ex.button("No wallet handy? Try an example", on_click=use_example, type="tertiary")
@@ -195,6 +198,10 @@ if address:
     if price_error:
         st.warning(f"Showing holdings without prices. {price_error}")
 
+    def to_local(usd):
+        """Convert a USD amount to the chosen currency (None stays None)."""
+        return usd * rate if (usd is not None and rate) else None
+
     rows = []
     for h in holdings:
         info = market.get(h["mint"], {})
@@ -202,14 +209,18 @@ if address:
         # No price means we don't know the value. We never count it as zero.
         value_usd = h["amount"] * price if price is not None else None
         is_sol = h["mint"] == SOL_MINT
+        # Step 5: what you'd roughly get if you sold now (see sell_estimate.py).
+        sell = se.assess(h["mint"], value_usd, info.get("deepest_pool_usd"))
         rows.append({
             "symbol": info.get("symbol") or ("SOL" if is_sol else short(h["mint"])),
             "name": info.get("name") or ("Solana" if is_sol else "Not on CoinGecko"),
-            "program": h["program"],
             "amount": h["amount"],
             "price_usd": price,
             "value_usd": value_usd,
-            "value_local": value_usd * rate if (value_usd is not None and rate) else None,
+            "sell_usd": sell["sell_usd"],
+            "pct_lost": sell["pct_lost"],
+            "flag": sell["flag"],
+            "note": sell["note"],
             "pool_usd": info.get("deepest_pool_usd"),
             "pool": info.get("deepest_pool"),
             "mint": h["mint"],
@@ -218,21 +229,46 @@ if address:
     # Most valuable first; tokens with no price go to the bottom.
     rows.sort(key=lambda r: (r["value_usd"] is None, -(r["value_usd"] or 0)))
     priced = [r for r in rows if r["value_usd"] is not None]
-    total_usd = sum(r["value_usd"] for r in priced) if priced else None
-    total_local = total_usd * rate if (total_usd is not None and rate) else None
+
+    # Compare like with like: both totals use only holdings with a sell estimate.
+    estimated = [r for r in priced if r["sell_usd"] is not None]
+    no_pool = len(priced) - len(estimated)
+    paper_usd = sum(r["value_usd"] for r in estimated) if estimated else None
+    sell_usd = sum(r["sell_usd"] for r in estimated) if estimated else None
+    lost_pct = (1 - sell_usd / paper_usd) * 100 if paper_usd else None
+    hard = sum(1 for r in estimated if r["flag"] == se.FLAG_HARD)
 
     st.subheader(f"Wallet {short(address)}")
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Value on paper (USD)", fmt_money(total_usd, "$"))
-    m2.metric(f"Value on paper ({CUR})", fmt_money(total_local, cur_symbol))
-    m3.metric("Holdings found", f"{len(rows):,}")
-    m4.metric("With a price", f"{len(priced):,}")
+    m1.metric(f"On paper ({CUR})", fmt_money(to_local(paper_usd), cur_symbol),
+              help=f"In USD: {fmt_money(paper_usd, '$')}")
+    m2.metric(f"If you sold now ({CUR}, estimate)", fmt_money(to_local(sell_usd), cur_symbol),
+              delta=f"-{lost_pct:.1f}%" if lost_pct is not None else None,
+              delta_color="inverse" if lost_pct else "off",
+              help=f"In USD: {fmt_money(sell_usd, '$')}")
+    m3.metric("Hard to exit", f"{hard}", help="Holdings that lose over 30% if sold now.")
+    m4.metric("Holdings priced", f"{len(priced):,} of {len(rows):,}")
 
     notes = []
     if rate:
         notes.append(f"Rate used: 1 USDC = {cur_symbol}{rate:,.2f} ({CUR}), from CoinGecko.")
-    notes.append("Totals only include holdings CoinGecko could price.")
+    notes.append("Both totals only include holdings with a price and a pool.")
+    if no_pool:
+        notes.append(f"{no_pool} priced holding(s) have no pool and are left out.")
     st.caption(" ".join(notes))
+
+    with st.expander("How is \"if you sold now\" worked out?"):
+        st.markdown(
+            "We take each token's **deepest pool** on CoinGecko, with liquidity **L** in USD, "
+            "and treat it as a simple 50/50 pool. The side you'd be selling into is worth "
+            "**R = L / 2**. Selling a holding worth **V** on paper gives roughly:\n\n"
+            "> **estimated proceeds = V × R / (R + V)**\n\n"
+            "This is an **estimate**. It assumes one pool, no fees and no routing. "
+            "Concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) "
+            "can be quite different, in either direction. SOL and major stablecoins "
+            "trade everywhere, so we show their paper value instead.\n\n"
+            "**Flags:** 🟢 under 5% lost · 🟠 5–30% lost · 🔴 over 30% lost."
+        )
 
     # Big wallets are full of airdropped spam, so hide unpriced tokens by default.
     show_all = st.toggle(f"Show tokens with no price ({len(rows) - len(priced):,})",
@@ -245,18 +281,20 @@ if address:
             "Name": r["name"],
             "Amount": r["amount"],
             "Price (USD)": fmt_money(r["price_usd"], "$"),
-            "Value (USD)": fmt_money(r["value_usd"], "$"),
-            f"Value ({CUR})": fmt_money(r["value_local"], cur_symbol),
+            f"On paper ({CUR})": fmt_money(to_local(r["value_usd"]), cur_symbol),
+            f"Sell now, est. ({CUR})": fmt_money(to_local(r["sell_usd"]), cur_symbol),
+            "% lost": f'{r["pct_lost"]:.1f}%' if r["pct_lost"] is not None else "–",
+            "Flag": r["flag"],
             "Deepest pool (USD)": fmt_money(r["pool_usd"], "$"),
             "Pool": r["pool"] or "Unknown",
-            "Program": r["program"],
+            "Note": r["note"],
             "Explorer": f"https://solscan.io/token/{r['mint']}",
         }
         for r in visible
     ]
     st.dataframe(
         table,
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
         height=min(600, 38 + 35 * max(len(table), 1)),
         column_config={
@@ -265,7 +303,7 @@ if address:
         },
     )
     st.caption("Zero balances are hidden. \"Deepest pool\" is the largest of the top pools "
-               "CoinGecko lists for each token. Sell estimates are coming next.")
+               "CoinGecko lists for each token. Sell values are estimates, not quotes.")
 
 # CoinGecko attribution, required wherever their data is shown.
 st.markdown('<div class="footer">Price and pool data provided by '

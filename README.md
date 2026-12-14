@@ -14,7 +14,7 @@ Built for the Long Tail Hackathon (CoinGecko API × Superteam), Consumer Apps tr
 | 2 | Read holdings from Solana RPC (SOL, Token, Token-2022) | ✅ Done, tested live |
 | 3 | Price and deepest pool liquidity from CoinGecko | ✅ Code done, live test pending an API key |
 | 4 | Local currency rate from CoinGecko (pick from 40+, naira by default) | ✅ Done, tested live |
-| 5 | Sell estimate, percentage lost and flags | ⏳ Next |
+| 5 | Sell estimate, percentage lost, flags and both totals | ✅ Code done, formula unit-tested; live check pending an API key |
 
 ## Setup (Mac)
 
@@ -59,6 +59,27 @@ Empty token accounts are skipped, and several accounts for the same mint are add
 - `/simple/price?ids=usd-coin&vs_currencies=ngn,eur,gbp,...` for the value of 1 USDC in every currency the app offers, in one call. Switching currency is then instant. This call falls back to CoinGecko's free public API when no key is set. The currency list is in `currencies.py`.
 
 Results are cached (5 minutes for prices, 10 for the rate). A token with no price shows "Unknown" and is never counted as zero.
+
+## How the sell estimate works
+
+For each token we take its **deepest pool** on CoinGecko, with liquidity `L` in USD, and treat it as a simple 50/50 constant-product pool. The side you would sell into is worth `R = L / 2`. Selling a holding worth `V` on paper gives roughly:
+
+```
+estimated proceeds = V * R / (R + V)
+```
+
+- This is an **estimate**: one pool, no fees, no routing across pools.
+- Concentrated-liquidity pools (Orca Whirlpools, Raydium CLMM, Meteora DLMM) can differ a lot, in either direction.
+- SOL and major stablecoins (USDC, USDT, PYUSD) are not estimated. Their paper value is shown, because they trade deeply everywhere.
+- No price or no pool means "Unknown". It is never counted as zero or as full value.
+- Flags: 🟢 **Easy to sell** under 5% lost, 🟠 **Careful** 5–30%, 🔴 **Hard to exit** over 30%.
+- Both totals ("On paper" and "If you sold now") cover the same holdings: those with a price and a pool.
+
+The formula is in `sell_estimate.py` and unit-tested in `tests/test_sell_estimate.py`.
+
+### Accuracy check against real swap quotes
+
+Not done yet. This needs a live run with a CoinGecko key, compared against Jupiter quotes for a few tokens. Results will be reported here honestly, including where the estimate is off.
 
 ## Screenshots
 
