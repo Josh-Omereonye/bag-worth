@@ -1,0 +1,11 @@
+# Streamlit theme: dark with Solana-style purple and green accents.
+[theme]
+base = "dark"
+primaryColor = "#14F195"
+backgroundColor = "#0E0B1A"
+secondaryBackgroundColor = "#1A1530"
+textColor = "#ECEAF6"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
