@@ -144,6 +144,8 @@ div[data-testid="stMetricLabel"] p {color: #B9CFCB;}
 div[data-testid="stMetricValue"] {font-size: 1.8rem; font-weight: 800; color: #FFFFFF;}
 h2, h3 {color: #FFFFFF !important; font-weight: 800 !important;}
 
+.attrib {color: #B9CFCB; font-size: .9rem; margin-top: .3rem;}
+.attrib a {color: #8CFF1A;}
 .footer {color: #7FA39E; font-size: .85rem; margin-top: 2rem;}
 .footer a {color: #8CFF1A;}
 </style>
@@ -361,9 +363,18 @@ if address:
     )
     st.caption("Zero balances are hidden. \"Deepest pool\" is the largest of the top pools "
                "CoinGecko lists for each token. Sell values are estimates, not quotes.")
+    # Attribution right next to the data, as CoinGecko's attribution guide asks.
+    st.markdown(
+        '<div class="attrib">On-chain data provided by '
+        '<a href="https://www.geckoterminal.com/?utm_source=bag-worth&utm_medium=referral" '
+        'target="_blank">GeckoTerminal</a> · Price data by '
+        '<a href="https://www.coingecko.com/?utm_source=bag-worth&utm_medium=referral" '
+        'target="_blank">CoinGecko</a></div>',
+        unsafe_allow_html=True)
 
 # CoinGecko attribution, required wherever their data is shown.
-st.markdown('<div class="footer">Price and pool data provided by '
-            '<a href="https://www.coingecko.com/en/api" target="_blank">CoinGecko</a>. '
-            'Wallet data read directly from Solana. Not financial advice.</div>',
+st.markdown('<div class="footer">Powered by '
+            '<a href="https://www.coingecko.com/en/api?utm_source=bag-worth&utm_medium=referral" '
+            'target="_blank">CoinGecko API</a> · Wallet data read directly from Solana · '
+            'Sell values are estimates · Not financial advice.</div>',
             unsafe_allow_html=True)
