@@ -1,0 +1,10 @@
+# Secrets: never commit these
+.env
+
+# Python clutter
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.DS_Store
